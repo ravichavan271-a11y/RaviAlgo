@@ -93,6 +93,21 @@ def daily_scheduler():
             login_sent_slot = None
             login_retry_at = None
         if now.weekday() < 5:
+            # Start the scheduled Render bot before doing the Google Sheets
+            # token check. A slow or unavailable Sheets request must not hold
+            # up the 09:01 session start.
+            if (
+                START_AT <= now.time() < STOP_AT
+                and session_started_date != now.date()
+            ):
+                session_started_date = now.date()
+                with _scheduler_lock:
+                    threading.Thread(
+                        target=run_option_bot_session,
+                        name="render-option-bot-session",
+                        daemon=True,
+                    ).start()
+
             # Send links every 15 minutes from 08:00 through the last market
             # session slot until login succeeds. Retry sooner only on delivery failure.
             slot_minute = (now.minute // 15) * 15
@@ -113,18 +128,6 @@ def daily_scheduler():
                 except Exception as exc:
                     print(f"Login reminder failed: {type(exc).__name__}; retrying in 30 seconds.", flush=True)
                     login_retry_at = now + timedelta(seconds=30)
-
-            if (
-                START_AT <= now.time() < STOP_AT
-                and session_started_date != now.date()
-            ):
-                session_started_date = now.date()
-                with _scheduler_lock:
-                    threading.Thread(
-                        target=run_option_bot_session,
-                        name="render-option-bot-session",
-                        daemon=True,
-                    ).start()
 
         time.sleep(5)
 
