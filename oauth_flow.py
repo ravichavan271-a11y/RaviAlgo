@@ -159,7 +159,9 @@ def _client_id():
 
 
 def _client_secret():
-    return (os.environ.get("UPSTOX_CLIENT_SECRET", "") or os.environ.get("UPSTOX_API_SECRET", "")).strip()
+    # Prefer the explicit Developer App API secret over the legacy alias,
+    # matching _client_id() and the documented Render configuration.
+    return (os.environ.get("UPSTOX_API_SECRET", "") or os.environ.get("UPSTOX_CLIENT_SECRET", "")).strip()
 
 
 def _redirect_uri():
